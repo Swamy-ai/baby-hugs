@@ -5,7 +5,28 @@
 import { ImageResponse } from "@vercel/og";
 import { describe, readCard, titleCase } from "./_card.js";
 
-export const config = { runtime: "edge" };
+// Node runtime: the edge build returned an empty body on Vercel.
+
+let fontCache;
+/** Fredoka (brand font) from Google Fonts; falls back to the built-in font. */
+async function loadFonts() {
+  if (fontCache) return fontCache;
+  try {
+    const weights = [500, 700];
+    const data = await Promise.all(
+      weights.map(async (w) => {
+        const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Fredoka:wght@${w}`)).text();
+        const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
+        if (!url) throw new Error("font url");
+        return (await fetch(url)).arrayBuffer();
+      })
+    );
+    fontCache = data.map((d, i) => ({ name: "Fredoka", data: d, weight: weights[i], style: "normal" }));
+  } catch {
+    fontCache = [];
+  }
+  return fontCache;
+}
 
 const C = { cream: "#fff9f0", ink: "#2d2a4a", muted: "#615e82", line: "#efe6f2", blush: "#ffdbe8", rose: "#ff6b9a", roseDeep: "#c9306a", butter: "#fff1c2" };
 
@@ -22,7 +43,7 @@ const heart = (size, color) => ({
   },
 });
 
-export default async function handler(req) {
+export async function GET(req) {
   const token = new URL(req.url).searchParams.get("token");
   const card = await readCard(token);
   if (!card) return new Response("Not found", { status: 404 });
@@ -38,7 +59,7 @@ export default async function handler(req) {
 
   const tree = h(
     "div",
-    { display: "flex", width: "100%", height: "100%", background: C.cream, alignItems: "center", justifyContent: "center", position: "relative" },
+    { display: "flex", width: "100%", height: "100%", background: C.cream, fontFamily: "Fredoka", alignItems: "center", justifyContent: "center", position: "relative" },
     h("div", { position: "absolute", left: -120, top: -160, width: 460, height: 460, borderRadius: 460, background: C.blush, display: "flex" }),
     h("div", { position: "absolute", right: -100, bottom: -180, width: 460, height: 460, borderRadius: 460, background: C.butter, display: "flex" }),
     h(
@@ -48,7 +69,7 @@ export default async function handler(req) {
         "div",
         { display: "flex", flexDirection: "column", background: C.rose, padding: "34px 48px 28px", borderBottom: `6px dashed ${C.ink}`, color: "#fff" },
         h("div", { display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 700 }, heart(36, "#fff"), card.storeName),
-        h("div", { display: "flex", fontSize: 64, fontWeight: 800, marginTop: 6 }, titleCase(card.firstName) || "Your card")
+        h("div", { display: "flex", fontSize: 64, fontWeight: 700, marginTop: 6 }, titleCase(card.firstName) || "Your card")
       ),
       h(
         "div",
@@ -60,7 +81,7 @@ export default async function handler(req) {
           h("div", { display: "flex", fontSize: 30, fontWeight: 700, color: C.muted }, `${card.stamps} of ${card.required} stamps`),
           h(
             "div",
-            { display: "flex", marginTop: 14, padding: "14px 26px", borderRadius: 40, background: left === 0 ? C.roseDeep : C.cream, color: left === 0 ? "#fff" : C.ink, fontSize: 34, fontWeight: 800, textAlign: "right" },
+            { display: "flex", marginTop: 14, padding: "14px 26px", borderRadius: 40, background: left === 0 ? C.roseDeep : C.cream, color: left === 0 ? "#fff" : C.ink, fontSize: 34, fontWeight: 700, textAlign: "right" },
             left === 0 ? `${card.rewardPercent}% OFF ready!` : `${left} more for ${card.rewardPercent}% off`
           )
         )
@@ -68,9 +89,17 @@ export default async function handler(req) {
     )
   );
 
-  return new ImageResponse(tree, {
-    width: 1200,
-    height: 630,
-    headers: { "cache-control": "public, max-age=300, s-maxage=300", "x-card-status": encodeURIComponent(status) },
-  });
+  try {
+    const fonts = await loadFonts();
+    const res = new ImageResponse(tree, { width: 1200, height: 630, ...(fonts.length ? { fonts } : {}) });
+    // Render fully before replying, so a failure is an error, not an empty image.
+    const png = await res.arrayBuffer();
+    if (!png.byteLength) throw new Error("empty image");
+    return new Response(png, {
+      headers: { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=300", "x-card-status": encodeURIComponent(status) },
+    });
+  } catch (err) {
+    console.error("card-image failed", err);
+    return new Response(`card-image failed: ${err?.message || err}`, { status: 500, headers: { "cache-control": "no-store" } });
+  }
 }
