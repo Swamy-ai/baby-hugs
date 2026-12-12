@@ -15,12 +15,6 @@ const firebaseConfig = {
   appId: "1:196721554277:web:41e5f2caaffb213d75278c"
 };
 
-
-const cloudinaryCreds = {
-  API_KEY:766521848141496,
-  API_SCRECT:"hjOaWzkJztXmMW-qDQ9UaCN2pXc",
-  CLOUD_NAME:"lakshmiswamy"
-} 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);

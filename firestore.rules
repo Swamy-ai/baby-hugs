@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Publish in Firebase console → Firestore Database → Rules (or `firebase deploy --only firestore:rules`).
+// Replace the email below with the owner's login email (same as src/lib/admin.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['admin.babyhugs@gmail.com'];
+    }
+
+    // Shop catalogue: anyone can read, only the owner can change.
+    match /products/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Site settings (public text, WhatsApp number, loyalty rules).
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Customer details are private: owner only.
+    match /customers/{id} {
+      allow read, write: if isAdmin();
+      match /visits/{visitId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // Public stamp card: readable only with the exact secret link, never listed.
+    match /loyaltyCards/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isAdmin();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
