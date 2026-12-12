@@ -5,13 +5,15 @@ import { toast } from "react-toastify";
 import { db } from "../../firestore";
 import { useSettings } from "../../lib/settings";
 import { STRINGS } from "../../lib/strings";
-import { DEFAULT_SETTINGS, SETTINGS_DOC, fillTemplate, formatINR, loyaltySummary, mapsDirectionsLink, mergeSettings } from "../../lib/site";
+import { DEFAULT_SETTINGS, SETTINGS_DOC, fillTemplate, formatINR, localize, loyaltySummary, mapsDirectionsLink, mergeSettings } from "../../lib/site";
 import { uploadImage } from "../../lib/cloudinary";
+import { birthdayMessage } from "../../lib/birthdays";
 import { Button, Card, Input, LocalizedInput, Textarea, Toggle } from "../../components/admin/ui";
 
 const SECTIONS = [
   ["store", "Store"],
   ["loyalty", "Loyalty"],
+  ["birthday", "Birthdays"],
   ["hero", "Front page"],
   ["banners", "Banners"],
 ];
@@ -200,6 +202,25 @@ export default function SettingsAdmin() {
               </div>
             )}
           </>
+        )}
+
+        {tab === "birthday" && (
+          <Card title="Birthday wishes" description="Sent from Admin → Birthdays with one tap. You can still edit each message before sending.">
+            <div className="space-y-4">
+              <Toggle label="Birthday wishes on" hint="Shows birthday reminders in the admin." checked={draft.birthday.enabled} onChange={set("birthday", "enabled")} />
+              <LocalizedInput
+                label="Message"
+                value={draft.birthday.message}
+                onChange={set("birthday", "message")}
+                multiline
+                hint="{child} = child's name, {parent} = parent's name, {age} = age they turn, {store} = shop name."
+              />
+              <div className="rounded-2xl bg-blush/60 p-4 text-sm">
+                <p className="mb-1 font-bold">Preview</p>
+                <p className="whitespace-pre-line">{birthdayMessage(localize(draft.birthday.message, "en"), { parent: "Lakshmi", child: "Anvi", turns: 3, store: s.name })}</p>
+              </div>
+            </div>
+          </Card>
         )}
 
         {tab === "hero" && (

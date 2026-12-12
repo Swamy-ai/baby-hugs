@@ -94,6 +94,16 @@ export const DEFAULT_SETTINGS = {
     redeemBillEarnsStamp: false,
     terms: "", // extra conditions, shown under the auto-generated rules
   },
+  birthday: {
+    // Birthday wishes the owner sends on WhatsApp from Admin → Birthdays.
+    enabled: true,
+    // {child}, {parent}, {age} (the age they turn) and {store} are filled in.
+    message: {
+      en: "Happy birthday, {child}! 🎂🎈\nWishing you a year full of smiles and hugs.\n\nWith love from all of us at {store}. Visit us this week for a little birthday surprise! 🎁",
+      te: "పుట్టినరోజు శుభాకాంక్షలు, {child}! 🎂🎈\nఈ సంవత్సరం నవ్వులు, ప్రేమతో నిండాలని కోరుకుంటున్నాము.\n\n{store} కుటుంబం నుండి ప్రేమతో. ఈ వారం షాప్‌కి రండి, చిన్న పుట్టినరోజు సర్‌ప్రైజ్ ఉంది! 🎁",
+      hi: "जन्मदिन मुबारक हो, {child}! 🎂🎈\nआपका साल मुस्कान और प्यार से भरा रहे।\n\n{store} परिवार की ओर से ढेर सारा प्यार। इस हफ़्ते दुकान आइए, एक छोटा सा जन्मदिन सरप्राइज़ है! 🎁",
+    },
+  },
 };
 
 const isPlainObject = (v) => v && typeof v === "object" && !Array.isArray(v);

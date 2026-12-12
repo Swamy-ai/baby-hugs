@@ -280,7 +280,7 @@ export default function ProductsAdmin() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or product ID"
-            className="h-12 w-full rounded-full border-2 border-line bg-white pl-11 pr-4 text-sm focus:border-rose/50 focus:outline-none"
+            className="h-12 w-full rounded-full border-2 border-line bg-white pl-11 pr-4 text-base focus:border-rose/50 focus:outline-none"
           />
         </label>
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto">

@@ -9,6 +9,7 @@ const CardPage = lazy(() => import("./pages/CardPage"));
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const LoyaltyAdmin = lazy(() => import("./pages/admin/LoyaltyAdmin"));
 const ProductsAdmin = lazy(() => import("./pages/admin/ProductsAdmin"));
+const BirthdaysAdmin = lazy(() => import("./pages/admin/BirthdaysAdmin"));
 const SettingsAdmin = lazy(() => import("./pages/admin/SettingsAdmin"));
 
 function PageFallback() {
@@ -23,6 +24,7 @@ const adminPages = (
   <>
     <Route index element={<Navigate to="loyalty" replace />} />
     <Route path="loyalty" element={<LoyaltyAdmin />} />
+    <Route path="birthdays" element={<BirthdaysAdmin />} />
     <Route path="products" element={<ProductsAdmin />} />
     <Route path="settings" element={<SettingsAdmin />} />
   </>

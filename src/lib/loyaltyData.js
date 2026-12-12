@@ -13,6 +13,7 @@ import {
   limit,
   query,
   runTransaction,
+  updateDoc,
   serverTimestamp,
   where,
   writeBatch,
@@ -58,6 +59,7 @@ export async function createCustomer(form, r, storeName) {
     phone,
     childName: (form.childName || "").trim(),
     ageGroup: form.ageGroup || "",
+    childBirthday: /^\d{4}-\d{2}-\d{2}$/.test(form.childBirthday || "") ? form.childBirthday : "",
     notes: (form.notes || "").trim(),
     stamps: 0,
     visits: 0,
@@ -86,6 +88,7 @@ export async function updateCustomer(id, current, form, r, storeName) {
     phone,
     childName: (form.childName || "").trim(),
     ageGroup: form.ageGroup || "",
+    childBirthday: /^\d{4}-\d{2}-\d{2}$/.test(form.childBirthday || "") ? form.childBirthday : "",
     notes: (form.notes || "").trim(),
     updatedAt: serverTimestamp(),
   };
@@ -175,4 +178,9 @@ export async function ensureCardToken(c, r, storeName) {
   batch.set(cardDoc(token), publicCard(c, r, storeName));
   await batch.commit();
   return token;
+}
+
+/** Remember that this year's birthday wish was sent (shows a tick in Birthdays). */
+export function markBirthdayWished(id, year) {
+  return updateDoc(customerDoc(id), { birthdayWishedYear: year, birthdayWishedAt: serverTimestamp() });
 }
