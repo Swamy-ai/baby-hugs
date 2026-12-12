@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/" }
+    { "source": "/card/:token", "destination": "/api/card?token=:token" },
+    { "source": "/((?!api/).*)", "destination": "/" }
   ]
 }

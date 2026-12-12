@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { limit, onSnapshot, orderBy, query } from "firebase/firestore";
-import { Download, Gift, Image as ImageIcon, Minus, Pencil, Phone, Plus, Receipt, Search, Send, ShieldAlert, Trash2, UserPlus, Users } from "lucide-react";
+import { Download, Gift, Minus, Pencil, Phone, Plus, Receipt, Search, Send, ShieldAlert, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { useSettings } from "../../lib/settings";
 import { STRINGS } from "../../lib/strings";
@@ -8,9 +8,8 @@ import { fillTemplate, formatINR, localize, whatsappLink } from "../../lib/site"
 
 // Admin screens are English; StampCard needs a t() for its labels.
 const tEn = (key, vars) => fillTemplate(STRINGS.en[key] ?? key, vars || {});
-import { AGE_GROUPS, computeBill, firstName, isValidPhone, normalizePhone, rewardReady, rules } from "../../lib/loyalty";
+import { AGE_GROUPS, computeBill, isValidPhone, normalizePhone, rewardReady, rules } from "../../lib/loyalty";
 import { adjustStamps, createCustomer, customersCol, deleteCustomer, ensureCardToken, recordBill, updateCustomer, visitsCol } from "../../lib/loyaltyData";
-import { drawCardImage } from "../../lib/cardImage";
 import Dialog from "../../components/ui/Dialog";
 import StampCard from "../../components/site/StampCard";
 import { Button, ConfirmDialog, EmptyState, Input, Textarea, Toggle } from "../../components/admin/ui";
@@ -244,7 +243,7 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
     const token = await ensureCardToken(customer, r, storeName);
     const left = Math.max(0, r.stampsRequired - stamps);
     const status = left === 0 ? `Your reward is ready: ${r.rewardPercent}% off your next purchase!` : `You have ${stamps} of ${r.stampsRequired} stamps. ${left} more for ${r.rewardPercent}% off.`;
-    return `Hi ${customer.name}! ${status}` + (base ? `\nSee your ${storeName} stamp card: ${base}/card/${token}` : "");
+    return `Hi ${customer.name}! ${status}` + (base ? `\nSee your ${storeName} stamp card:\n${base}/card/${token}?s=${stamps}` : "");
   };
 
   const sendMessage = async () => {
@@ -254,45 +253,6 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
       window.open(whatsappLink(`91${customer.phone}`, text), "_blank", "noopener");
     } catch (err) {
       toast.error(err.message);
-    }
-  };
-
-  const shareImage = async () => {
-    setBusy(true);
-    try {
-      const [text, blob] = await Promise.all([
-        message(),
-        drawCardImage({
-          name: customer.name,
-          stamps,
-          required: r.stampsRequired,
-          rewardPercent: r.rewardPercent,
-          rewardCap: r.rewardCap,
-          minBill: r.minBill,
-          storeName,
-          programName: localize(loyalty.programName, "en"),
-          formatINR,
-        }),
-      ]);
-      const file = new File([blob], `${storeName}-card-${firstName(customer.name) || "customer"}.png`.replace(/\s+/g, "-"), { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        // Phone: opens the share sheet; pick WhatsApp, then the customer.
-        await navigator.share({ files: [file], text });
-      } else {
-        // Computer: download the image and open the chat to attach it.
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        window.open(whatsappLink(`91${customer.phone}`, text), "_blank", "noopener");
-        toast.info("Card image downloaded. Attach it in the WhatsApp chat.");
-      }
-    } catch (err) {
-      if (err.name !== "AbortError") toast.error(err.message);
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -325,14 +285,9 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
                 <Plus className="size-4" />
               </Button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="dark" onClick={shareImage} loading={busy}>
-                <ImageIcon className="size-4" aria-hidden /> Send card image
-              </Button>
-              <Button variant="soft" onClick={sendMessage}>
-                <Send className="size-4" aria-hidden /> Send link
-              </Button>
-            </div>
+            <Button variant="dark" className="w-full" onClick={sendMessage}>
+              <Send className="size-4" aria-hidden /> Send card on WhatsApp
+            </Button>
           </div>
           <BillCalculator key={customer.id} customer={customer} r={r} loyalty={loyalty} storeName={storeName} />
         </div>
