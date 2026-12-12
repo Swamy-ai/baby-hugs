@@ -1,13 +1,15 @@
 import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
+import { MapPin, Smartphone } from "lucide-react";
 import { useSettings } from "../../lib/settings";
 import { useLang } from "../../lib/i18n";
 import { mapsDirectionsLink, whatsappLink } from "../../lib/site";
+import { requestInstall, useInstall } from "../../lib/install";
 import { BrandMark, WhatsAppIcon } from "../ui/icons";
 
 export default function SiteFooter() {
   const { settings } = useSettings();
   const { t, pick } = useLang();
+  const install = useInstall();
   const { store } = settings;
   const pretty = String(store.whatsapp).replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "+91 ");
   const location = pick(store.location);
@@ -41,9 +43,16 @@ export default function SiteFooter() {
             <p>
               © {new Date().getFullYear()} {store.name}. {t("footer.love")}
             </p>
-            <Link to="/login" className="underline decoration-line underline-offset-4 hover:text-ink">
-              {t("footer.owner")}
-            </Link>
+            {install.available && (
+              <button onClick={requestInstall} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-bold text-rose-deep shadow-soft md:ml-auto">
+                <Smartphone className="size-3.5" aria-hidden /> {t("install.menu")}
+              </button>
+            )}
+            <div>
+              <Link to="/login" className="underline decoration-line underline-offset-4 hover:text-ink">
+                {t("footer.owner")}
+              </Link>
+            </div>
           </div>
         </div>
       </div>

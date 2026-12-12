@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { Check, Languages, Menu, X, Sparkles } from "lucide-react";
+import { Check, Languages, Menu, X, Smartphone, Sparkles } from "lucide-react";
 import { AnimatePresence, motion as Motion } from "framer-motion";
 import { auth } from "../../firestore";
 import { useSettings } from "../../lib/settings";
 import { useLang } from "../../lib/i18n";
 import { LANGS } from "../../lib/strings";
+import { requestInstall, useInstall } from "../../lib/install";
 import { whatsappLink } from "../../lib/site";
 import { BrandMark, WhatsAppIcon } from "../ui/icons";
 
@@ -84,6 +85,7 @@ export default function SiteHeader({ onHowToOrder }) {
   const [user] = useAuthState(auth);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const install = useInstall();
   const { store, announcement, loyalty } = settings;
   const announceText = pick(announcement.text);
 
@@ -179,6 +181,17 @@ export default function SiteHeader({ onHowToOrder }) {
                 >
                   {t("nav.howToOrder")}
                 </button>
+                {install.available && (
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      requestInstall();
+                    }}
+                    className="flex items-center gap-2 rounded-2xl px-4 py-3 text-left text-base font-semibold hover:bg-white"
+                  >
+                    <Smartphone className="size-5 text-rose-deep" aria-hidden /> {t("install.menu")}
+                  </button>
+                )}
                 {user && (
                   <Link to="/admin" className="rounded-2xl px-4 py-3 text-base font-semibold text-rose-deep hover:bg-white">
                     {t("nav.admin")}

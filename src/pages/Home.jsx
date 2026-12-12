@@ -12,6 +12,7 @@ import HowToOrderDialog from "../components/site/HowToOrderDialog";
 import LanguagePicker from "../components/site/LanguagePicker";
 import LocationSection from "../components/site/LocationSection";
 import WhatsAppFab from "../components/site/WhatsAppFab";
+import InstallPrompt from "../components/site/InstallPrompt";
 
 export default function Home() {
   const [products, setProducts] = useState([]);
@@ -58,6 +59,7 @@ export default function Home() {
       <QuickView product={selectedLive} onClose={() => setSelected(null)} />
       <HowToOrderDialog open={howOpen} onClose={() => setHowOpen(false)} />
       <LanguagePicker />
+      <InstallPrompt />
     </div>
   );
 }

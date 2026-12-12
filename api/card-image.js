@@ -7,25 +7,24 @@ import { describe, readCard, titleCase } from "./_card.js";
 
 // Node runtime: the edge build returned an empty body on Vercel.
 
-let fontCache;
-/** Fredoka (brand font) from Google Fonts; falls back to the built-in font. */
-async function loadFonts() {
-  if (fontCache) return fontCache;
-  try {
-    const weights = [500, 700];
-    const data = await Promise.all(
-      weights.map(async (w) => {
-        const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Fredoka:wght@${w}`)).text();
-        const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
-        if (!url) throw new Error("font url");
-        return (await fetch(url)).arrayBuffer();
-      })
-    );
-    fontCache = data.map((d, i) => ({ name: "Fredoka", data: d, weight: weights[i], style: "normal" }));
-  } catch {
-    fontCache = [];
-  }
-  return fontCache;
+import { readFile } from "node:fs/promises";
+
+// Fredoka (brand font, OFL) ships with the function: no network fetch per request.
+let fontPromise;
+function loadFonts() {
+  fontPromise ??= Promise.all(
+    [500, 700].map(async (weight) => ({
+      name: "Fredoka",
+      data: await readFile(new URL(`./fonts/Fredoka-${weight}.ttf`, import.meta.url)),
+      weight,
+      style: "normal",
+    }))
+  ).catch((err) => {
+    console.error("font load failed", err);
+    fontPromise = undefined;
+    return [];
+  });
+  return fontPromise;
 }
 
 const C = { cream: "#fff9f0", ink: "#2d2a4a", muted: "#615e82", line: "#efe6f2", blush: "#ffdbe8", rose: "#ff6b9a", roseDeep: "#c9306a", butter: "#fff1c2" };
@@ -96,7 +95,7 @@ export async function GET(req) {
     const png = await res.arrayBuffer();
     if (!png.byteLength) throw new Error("empty image");
     return new Response(png, {
-      headers: { "content-type": "image/png", "cache-control": "public, max-age=300, s-maxage=300", "x-card-status": encodeURIComponent(status) },
+      headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400", "x-card-status": encodeURIComponent(status) },
     });
   } catch (err) {
     console.error("card-image failed", err);

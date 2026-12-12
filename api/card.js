@@ -18,7 +18,7 @@ export default async function handler(req) {
   if (card) {
     const { title, status } = describe(card);
     // ?s= changes with the stamp count, so WhatsApp fetches a fresh picture.
-    const image = `${url.origin}/api/card-image?token=${token}&s=${card.stamps}`;
+    const image = `${url.origin}/api/card-image?token=${token}&s=${card.stamps}`; // must match the warm-up URL in LoyaltyAdmin
     const pageUrl = `${url.origin}/card/${token}`;
     const tags = [
       `<meta property="og:type" content="website" />`,
@@ -26,6 +26,8 @@ export default async function handler(req) {
       `<meta property="og:description" content="${esc(status)}" />`,
       `<meta property="og:url" content="${esc(pageUrl)}" />`,
       `<meta property="og:image" content="${esc(image)}" />`,
+      `<meta property="og:image:secure_url" content="${esc(image)}" />`,
+      `<meta property="og:image:type" content="image/png" />`,
       `<meta property="og:image:width" content="1200" />`,
       `<meta property="og:image:height" content="630" />`,
       `<meta name="twitter:card" content="summary_large_image" />`,

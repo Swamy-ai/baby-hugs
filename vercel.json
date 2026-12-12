@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/card-image.js": { "includeFiles": "api/fonts/**" }
+  },
   "rewrites": [
     { "source": "/card/:token", "destination": "/api/card?token=:token" },
     { "source": "/((?!api/).*)", "destination": "/" }
