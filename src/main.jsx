@@ -6,6 +6,9 @@ import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from "react-toastify";
 import { SettingsProvider } from './lib/settings.jsx'
 import { LanguageProvider } from './lib/i18n.jsx'
+import { startInstallCapture } from './lib/install.js'
+
+startInstallCapture()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
