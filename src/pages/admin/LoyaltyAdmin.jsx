@@ -243,16 +243,36 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
     const token = await ensureCardToken(customer, r, storeName);
     const left = Math.max(0, r.stampsRequired - stamps);
     const status = left === 0 ? `Your reward is ready: ${r.rewardPercent}% off your next purchase!` : `You have ${stamps} of ${r.stampsRequired} stamps. ${left} more for ${r.rewardPercent}% off.`;
-    return `Hi ${customer.name}! ${status}` + (base ? `\nSee your ${storeName} stamp card:\n${base}/card/${token}?s=${stamps}` : "");
+    const text = `Hi ${customer.name}! ${status}` + (base ? `\nSee your ${storeName} stamp card:\n${base}/card/${token}?s=${stamps}` : "");
+    return { text, token };
+  };
+
+  /** Load the preview page and picture once, so they're cached when WhatsApp asks. */
+  const warmPreview = (token) => {
+    if (!base) return Promise.resolve();
+    const get = (u) => fetch(u, { mode: "no-cors", cache: "no-store" }).catch(() => {});
+    const both = Promise.all([get(`${base}/card/${token}?s=${stamps}`), get(`${base}/api/card-image?token=${token}&s=${stamps}`)]);
+    return Promise.race([both, new Promise((res) => setTimeout(res, 8000))]);
   };
 
   const sendMessage = async () => {
+    // Open the tab now (still inside the click) so the browser doesn't block it.
+    const win = window.open("about:blank", "_blank");
+    setBusy(true);
     try {
-      const text = await message();
+      const { text, token } = await message();
       if (!base) toast.info("No link added: set the website address in Settings → Store.");
-      window.open(whatsappLink(`91${customer.phone}`, text), "_blank", "noopener");
+      await warmPreview(token);
+      const link = whatsappLink(`91${customer.phone}`, text);
+      if (win && !win.closed) {
+        win.opener = null;
+        win.location.href = link;
+      } else window.open(link, "_blank", "noopener");
     } catch (err) {
+      win?.close();
       toast.error(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -285,7 +305,7 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
                 <Plus className="size-4" />
               </Button>
             </div>
-            <Button variant="dark" className="w-full" onClick={sendMessage}>
+            <Button variant="dark" className="w-full" onClick={sendMessage} loading={busy}>
               <Send className="size-4" aria-hidden /> Send card on WhatsApp
             </Button>
           </div>
