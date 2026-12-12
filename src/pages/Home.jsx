@@ -45,7 +45,7 @@ export default function Home() {
   );
 
   return (
-    <div className="min-h-dvh">
+    <div className="storefront min-h-dvh">
       <SiteHeader onHowToOrder={() => setHowOpen(true)} />
       <main>
         <Hero />

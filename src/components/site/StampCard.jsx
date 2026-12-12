@@ -11,6 +11,10 @@ export default function StampCard({ n, collected: given, rewardPercent, programN
   const collected = Math.min(n, Math.max(0, given ?? n - 1));
   const left = Math.max(0, n - collected);
   const pct = Math.round((collected / n) * 100);
+  // Stamps + 1 reward badge: one row up to 5, otherwise two even rows.
+  const cells = n + 1;
+  const cols = cells <= 5 ? cells : Math.ceil(cells / 2);
+  const small = cols >= 5;
   return (
     <Motion.div
       className="relative mx-auto w-full max-w-sm"
@@ -44,7 +48,7 @@ export default function StampCard({ n, collected: given, rewardPercent, programN
 
         {/* stamps */}
         <div className="px-6 pb-6 pt-5">
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid gap-2.5 sm:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {Array.from({ length: n }, (_, i) => {
               const done = i < collected;
               const Icon = STAMP_ICONS[i % STAMP_ICONS.length];
@@ -56,7 +60,7 @@ export default function StampCard({ n, collected: given, rewardPercent, programN
                   }`}
                   style={done ? { transform: `rotate(${(i % 2 ? 8 : -10) + i * 3}deg)` } : undefined}
                 >
-                  {done ? <Icon className="size-6 fill-current" /> : <span className="font-display text-lg font-bold">{i + 1}</span>}
+                  {done ? <Icon className={`${small ? "size-4" : "size-6"} fill-current`} /> : <span className={`font-display font-bold ${small ? "text-sm" : "text-lg"}`}>{i + 1}</span>}
                 </div>
               );
             })}
@@ -75,8 +79,8 @@ export default function StampCard({ n, collected: given, rewardPercent, programN
                   strokeLinejoin="round"
                 />
               </svg>
-              <span className="relative text-center font-display text-[13px] font-bold leading-none text-white">
-                <Gift className="mx-auto mb-0.5 size-4" />
+              <span className={`relative text-center font-display font-bold leading-none text-white ${small ? "text-[10px]" : "text-[13px]"}`}>
+                <Gift className={`mx-auto mb-0.5 ${small ? "size-3" : "size-4"}`} />
                 {rewardPercent}%
                 <br />
                 {t("rw.off")}

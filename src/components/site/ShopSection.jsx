@@ -54,7 +54,7 @@ export default function ShopSection({ products, loading, error, onOpen }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("shop.search")}
-                className="h-12 w-full rounded-full border border-line bg-white pl-11 pr-10 text-sm placeholder:text-muted/70 focus:border-ink/30 focus:outline-none"
+                className="h-12 w-full rounded-full border border-line bg-white pl-11 pr-10 text-base placeholder:text-muted/70 focus:border-ink/30 focus:outline-none"
               />
               {query && (
                 <button onClick={() => setQuery("")} className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full hover:bg-shell" aria-label={t("shop.clearSearch")}>

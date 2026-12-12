@@ -108,3 +108,24 @@ html:lang(te) body,
 html:lang(hi) body {
   line-height: 1.6;
 }
+
+/* Phones: stop iOS text inflation and sideways drift. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  overflow-x: clip;
+}
+@media (max-width: 639px) {
+  /* Telugu/Hindi headings are wider: step them down a little on phones. */
+  html:lang(te) .storefront h1.font-display,
+  html:lang(hi) .storefront h1.font-display {
+    font-size: 2.15rem;
+  }
+  html:lang(te) .storefront h2.font-display,
+  html:lang(hi) .storefront h2.font-display {
+    font-size: 1.85rem;
+  }
+}

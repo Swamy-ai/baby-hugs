@@ -1,23 +1,70 @@
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { ExternalLink, Gift, LogOut, Package, Settings, ShieldAlert } from "lucide-react";
+import { Cake, ExternalLink, Gift, LogOut, Package, Settings, ShieldAlert } from "lucide-react";
 import { toast } from "react-toastify";
 import { auth } from "../../firestore";
 import { useSettings } from "../../lib/settings";
 import { adminListConfigured, isAdminUser } from "../../lib/admin";
+import { customersCol } from "../../lib/loyaltyData";
+import { wishedThisYear, withBirthdays } from "../../lib/birthdays";
 import { BrandMark } from "../ui/icons";
 
 const TABS = [
   { to: "/admin/loyalty", label: "Loyalty", icon: Gift },
+  { to: "/admin/birthdays", label: "Birthdays", icon: Cake, badge: "birthdays" },
   { to: "/admin/products", label: "Products", icon: Package },
   { to: "/admin/settings", label: "Settings", icon: Settings },
 ];
+
+// Dev only: /__admin-preview/...?mock shows sample customers (nothing is read or saved).
+const MOCK = import.meta.env.DEV && window.location.pathname.startsWith("/__admin-preview") && new URLSearchParams(window.location.search).has("mock");
+function mockCustomers() {
+  const d = (offsetDays, years) => {
+    const x = new Date();
+    x.setDate(x.getDate() + offsetDays);
+    x.setFullYear(x.getFullYear() - years);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  };
+  return [
+    ["Lakshmi", "9876543210", "Anvi", d(0, 3), 3],
+    ["Ravi Kumar", "9123456780", "Charan", d(0, 1), 1],
+    ["Sravani", "9988776655", "Ishaan", d(1, 5), 2],
+    ["Priya", "9000011111", "Diya", d(9, 2), 0],
+    ["Kiran", "9555512345", "Aarav", d(23, 7), 1],
+    ["Meena", "9444409876", "", "", 0],
+  ].map(([name, phone, childName, childBirthday, stamps], i) => ({ id: `mock${i}`, name, phone, childName, childBirthday, stamps, visits: stamps, totalSpent: stamps * 1200 }));
+}
 
 export default function AdminLayout() {
   const [user] = useAuthState(auth);
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const allowed = !user || isAdminUser(user);
+
+  // One live customer list for all admin pages (Loyalty, Birthdays).
+  const [customers, setCustomers] = useState({ list: [], loading: true, error: false });
+  useEffect(() => {
+    if (!allowed) return;
+    if (MOCK) {
+      setCustomers({ list: mockCustomers(), loading: false, error: false });
+      return;
+    }
+    return onSnapshot(
+      customersCol(),
+      (snap) => setCustomers({ list: snap.docs.map((d) => ({ id: d.id, ...d.data() })), loading: false, error: false }),
+      (err) => {
+        console.error(err);
+        setCustomers({ list: [], loading: false, error: true });
+      }
+    );
+  }, [allowed]);
+
+  // Birthdays today that still need a wish → badge on the tab.
+  const birthdaysToday = useMemo(() => withBirthdays(customers.list).filter((c) => c.days === 0 && !wishedThisYear(c)).length, [customers.list]);
+  const badges = { birthdays: birthdaysToday };
 
   const logout = async () => {
     await signOut(auth);
@@ -43,7 +90,7 @@ export default function AdminLayout() {
   const tabCls = ({ isActive }) =>
     `inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition ${isActive ? "bg-ink text-white" : "text-ink/70 hover:bg-white hover:text-ink"}`;
   const bottomCls = ({ isActive }) =>
-    `flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-bold transition ${isActive ? "text-rose-deep" : "text-muted"}`;
+    `flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-bold transition ${isActive ? "text-rose-deep" : "text-muted"}`;
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
@@ -54,9 +101,10 @@ export default function AdminLayout() {
             <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">Admin</span>
           </div>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Admin">
-            {TABS.map(({ to, label, icon: Icon }) => (
+            {TABS.map(({ to, label, icon: Icon, badge }) => (
               <NavLink key={to} to={to} className={tabCls}>
                 <Icon className="size-4" aria-hidden /> {label}
+                {badges[badge] > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-rose-deep px-1.5 text-[11px] text-white">{badges[badge]}</span>}
               </NavLink>
             ))}
           </nav>
@@ -83,14 +131,21 @@ export default function AdminLayout() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        <Outlet />
+        <Outlet context={{ customers }} />
       </main>
 
       {/* phone tab bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Admin">
-        {TABS.map(({ to, label, icon: Icon }) => (
+        {TABS.map(({ to, label, icon: Icon, badge }) => (
           <NavLink key={to} to={to} className={bottomCls}>
-            <Icon className="size-5" aria-hidden />
+            <span className="relative">
+              <Icon className="size-5" aria-hidden />
+              {badges[badge] > 0 && (
+                <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-rose-deep px-1 text-[10px] leading-4 text-white" aria-label={`${badges[badge]} today`}>
+                  {badges[badge]}
+                </span>
+              )}
+            </span>
             {label}
           </NavLink>
         ))}

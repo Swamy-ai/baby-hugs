@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { limit, onSnapshot, orderBy, query } from "firebase/firestore";
-import { Download, Gift, Minus, Pencil, Phone, Plus, Receipt, Search, Send, ShieldAlert, Trash2, UserPlus, Users } from "lucide-react";
+import { Cake, Download, Gift, Minus, Pencil, Phone, Plus, Receipt, Search, Send, ShieldAlert, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "react-toastify";
 import { useSettings } from "../../lib/settings";
 import { STRINGS } from "../../lib/strings";
@@ -9,7 +10,8 @@ import { fillTemplate, formatINR, localize, whatsappLink } from "../../lib/site"
 // Admin screens are English; StampCard needs a t() for its labels.
 const tEn = (key, vars) => fillTemplate(STRINGS.en[key] ?? key, vars || {});
 import { AGE_GROUPS, computeBill, isValidPhone, normalizePhone, rewardReady, rules } from "../../lib/loyalty";
-import { adjustStamps, createCustomer, customersCol, deleteCustomer, ensureCardToken, recordBill, updateCustomer, visitsCol } from "../../lib/loyaltyData";
+import { adjustStamps, createCustomer, deleteCustomer, ensureCardToken, recordBill, updateCustomer, visitsCol } from "../../lib/loyaltyData";
+import { ageGroupFor, ageLabel, parseBirthday, wishedThisYear, withBirthdays } from "../../lib/birthdays";
 import Dialog from "../../components/ui/Dialog";
 import StampCard from "../../components/site/StampCard";
 import { Button, ConfirmDialog, EmptyState, Input, Textarea, Toggle } from "../../components/admin/ui";
@@ -26,7 +28,7 @@ const today = () => {
 
 /* ───────────────────────── add / edit form ───────────────────────── */
 
-const EMPTY = { name: "", phone: "", childName: "", ageGroup: "", notes: "" };
+const EMPTY = { name: "", phone: "", childName: "", childBirthday: "", ageGroup: "", notes: "" };
 
 function CustomerForm({ open, initial, onClose, onSaved, r, storeName, presetPhone }) {
   const [form, setForm] = useState(EMPTY);
@@ -87,7 +89,21 @@ function CustomerForm({ open, initial, onClose, onSaved, r, storeName, presetPho
       <div className="space-y-4">
         <Input label="Parent's name" value={form.name} onChange={set("name")} error={errors.name} placeholder="e.g. Lakshmi" autoFocus />
         <Input label="Mobile number" type="tel" inputMode="numeric" value={form.phone} onChange={set("phone")} error={errors.phone} placeholder="98765 43210" hint="Used to find the customer and to send the card on WhatsApp." />
-        <Input label="Child's name (optional)" value={form.childName} onChange={set("childName")} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input label="Child's name (optional)" value={form.childName} onChange={set("childName")} />
+          <Input
+            label="Child's birthday (optional)"
+            type="date"
+            max={today()}
+            value={form.childBirthday}
+            onChange={(e) => {
+              const v = e.target.value;
+              const b = parseBirthday(v);
+              setForm((f) => ({ ...f, childBirthday: v, ageGroup: b ? ageGroupFor(b) || f.ageGroup : f.ageGroup }));
+            }}
+            hint="For birthday wishes. Sets the age group too."
+          />
+        </div>
         <div>
           <p className="mb-1.5 text-sm font-bold">Child's age group (optional)</p>
           <div className="flex flex-wrap gap-1.5">
@@ -284,6 +300,11 @@ function CustomerSheet({ customer, onClose, onEdit, onDelete, r, loyalty, storeN
             <Phone className="size-4" aria-hidden /> {customer.phone}
           </a>
           {customer.childName && <span>Child: {customer.childName}{customer.ageGroup && ` (${customer.ageGroup})`}</span>}
+          {parseBirthday(customer.childBirthday) && (
+            <span className="inline-flex items-center gap-1">
+              <Cake className="size-4 text-rose-deep" aria-hidden /> {fmtDate(new Date(`${customer.childBirthday}T12:00:00`))} · {ageLabel(parseBirthday(customer.childBirthday))}
+            </span>
+          )}
           {!customer.childName && customer.ageGroup && <span>Age: {customer.ageGroup}</span>}
           <span>{customer.visits || 0} visits · {formatINR(customer.totalSpent || 0)} spent</span>
         </div>
@@ -337,6 +358,7 @@ function exportCsv(customers) {
     ["Parent", (c) => c.name],
     ["Phone", (c) => c.phone],
     ["Child", (c) => c.childName],
+    ["Child birthday", (c) => c.childBirthday],
     ["Age group", (c) => c.ageGroup],
     ["Stamps", (c) => c.stamps || 0],
     ["Visits", (c) => c.visits || 0],
@@ -367,9 +389,10 @@ export default function LoyaltyAdmin() {
   const r = useMemo(() => rules(loyalty), [loyalty]);
   const storeName = localize(settings.store.name, "en") || "BabyHugs";
 
-  const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const { customers: feed } = useOutletContext();
+  const customers = feed.list;
+  const loading = feed.loading;
+  const loadError = feed.error;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
@@ -377,25 +400,11 @@ export default function LoyaltyAdmin() {
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(
-    () =>
-      onSnapshot(
-        customersCol(),
-        (snap) => {
-          setCustomers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-          setLoadError(false);
-          setLoading(false);
-        },
-        (err) => {
-          console.error(err);
-          setLoadError(true);
-          setLoading(false);
-        }
-      ),
-    []
-  );
 
   const open = customers.find((c) => c.id === openId) || null;
+  const birthdays = useMemo(() => withBirthdays(customers), [customers]);
+  const todayToWish = birthdays.filter((c) => c.days === 0 && !wishedThisYear(c));
+  const birthdayToday = new Set(birthdays.filter((c) => c.days === 0).map((c) => c.id));
   const readyCount = customers.filter((c) => rewardReady(c.stamps || 0, r)).length;
 
   const visible = useMemo(() => {
@@ -434,25 +443,39 @@ export default function LoyaltyAdmin() {
             {!loyalty.enabled && <span className="ml-2 rounded-full bg-butter px-2 py-0.5 text-xs font-bold text-ink">Program off</span>}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="soft" onClick={() => exportCsv(visible)} disabled={!visible.length}>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Button variant="soft" onClick={() => exportCsv(visible)} disabled={!visible.length} aria-label="Export CSV">
             <Download className="size-4" aria-hidden /> <span className="hidden sm:inline">Export CSV</span>
           </Button>
-          <Button onClick={() => setForm({})}>
+          <Button onClick={() => setForm({})} className="flex-1 sm:flex-none">
             <UserPlus className="size-4" aria-hidden /> Add customer
           </Button>
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-3 gap-3">
+      {todayToWish.length > 0 && (
+        <Link to="/admin/birthdays" className="mt-5 flex items-center gap-3 rounded-3xl bg-rose-deep p-4 text-white shadow-soft">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/20">
+            <Cake className="size-6" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-semibold leading-tight">
+              {todayToWish.length === 1 ? `${todayToWish[0].childName || todayToWish[0].name}'s birthday is today!` : `${todayToWish.length} birthdays today!`}
+            </span>
+            <span className="block text-sm text-white/85">Tap to send wishes on WhatsApp</span>
+          </span>
+        </Link>
+      )}
+
+      <div className="mt-5 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3">
         {[
           ["Customers", customers.length],
-          ["Reward ready", readyCount],
+          ["Rewards", readyCount],
           ["Total spent", formatINR(customers.reduce((s, c) => s + (c.totalSpent || 0), 0))],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-3xl bg-white p-4 shadow-soft">
-            <p className="text-xs font-bold text-muted">{label}</p>
-            <p className="mt-1 truncate font-display text-2xl font-semibold">{value}</p>
+          <div key={label} className="min-w-0 rounded-2xl bg-white p-3 shadow-soft sm:rounded-3xl sm:p-4">
+            <p className="truncate text-xs font-bold text-muted">{label}</p>
+            <p className="mt-1 truncate font-display text-xl font-semibold sm:text-2xl">{value}</p>
           </div>
         ))}
       </div>
@@ -469,7 +492,7 @@ export default function LoyaltyAdmin() {
             className="h-12 w-full rounded-full border-2 border-line bg-white pl-11 pr-4 text-base focus:border-rose/50 focus:outline-none"
           />
         </label>
-        <div className="flex gap-1.5">
+        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {[
             ["all", "All"],
             ["ready", `Reward ready${readyCount ? ` (${readyCount})` : ""}`],
@@ -505,7 +528,7 @@ export default function LoyaltyAdmin() {
                 <li key={c.id}>
                   <button onClick={() => setOpenId(c.id)} className="flex w-full items-center gap-3 rounded-3xl bg-white p-3 pr-4 text-left shadow-soft transition hover:shadow-lift sm:gap-4">
                     <span className={`grid size-12 shrink-0 place-items-center rounded-2xl font-display text-lg font-semibold ${ready ? "bg-rose-deep text-white" : "bg-blush text-rose-deep"}`}>
-                      {ready ? <Gift className="size-5" aria-hidden /> : (c.name || "?").charAt(0).toUpperCase()}
+                      {birthdayToday.has(c.id) ? <Cake className="size-5" aria-hidden /> : ready ? <Gift className="size-5" aria-hidden /> : (c.name || "?").charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{c.name}</span>
